@@ -4,7 +4,15 @@ import {
 } from '@ansible/portal-extension-host/alpha';
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Box, Button, Typography, Tab, Tabs } from '@material-ui/core';
+import {
+  Box,
+  Button,
+  ListItemIcon,
+  MenuItem,
+  Typography,
+  Tab,
+  Tabs,
+} from '@material-ui/core';
 import { EmptyStateView } from '@ansible/portal-plugin-sdk';
 import SearchIcon from '@material-ui/icons/Search';
 import OpenInNewIcon from '@material-ui/icons/OpenInNew';
@@ -334,10 +342,6 @@ const RepositoryDetailsPageInner = () => {
     }
   }, [entity]);
 
-  const hasSourceUrl = useCallback(() => {
-    return entity ? Boolean(getSourceUrl(entity)) : false;
-  }, [entity]);
-
   const displayName =
     (entity?.spec as { repository_name?: string })?.repository_name ??
     entity?.metadata?.title ??
@@ -380,6 +384,22 @@ const RepositoryDetailsPageInner = () => {
     );
   }
 
+  const renderSourceAction = getSourceUrl(entity)
+    ? (close: () => void) => (
+        <MenuItem
+          onClick={() => {
+            close();
+            handleViewSource();
+          }}
+        >
+          <ListItemIcon style={{ minWidth: 36 }}>
+            <OpenInNewIcon fontSize="small" />
+          </ListItemIcon>
+          <Typography variant="body2">View in source</Typography>
+        </MenuItem>
+      )
+    : undefined;
+
   return (
     <Box className={classes.detailsContainer}>
       <RepositoryBreadcrumbs
@@ -398,18 +418,6 @@ const RepositoryDetailsPageInner = () => {
             </Typography>
           )}
         </Box>
-        {hasSourceUrl() && (
-          <Button
-            variant="outlined"
-            color="primary"
-            endIcon={<OpenInNewIcon />}
-            onClick={handleViewSource}
-            className={classes.syncButton}
-            style={{ whiteSpace: 'nowrap', flexShrink: 0, marginLeft: 24 }}
-          >
-            View in source
-          </Button>
-        )}
         {native && (
           <NativeEntityActionMenu
             contributions={native}
@@ -419,9 +427,11 @@ const RepositoryDetailsPageInner = () => {
                 ?.invalidateCatalogCache();
               navigate(`${repositoriesPath}/catalog?refresh=true`);
             }}
-          />
+          >
+            {renderSourceAction}
+          </NativeEntityActionMenu>
         )}
-        {extensionActions.length > 0 && entity && (
+        {!native && (extensionActions.length > 0 || renderSourceAction) && (
           <>
             <Button
               variant="outlined"
@@ -430,13 +440,15 @@ const RepositoryDetailsPageInner = () => {
               onClick={e => setActionsAnchorEl(e.currentTarget)}
               className={classes.syncButton}
               style={{ whiteSpace: 'nowrap', flexShrink: 0, marginLeft: 8 }}
+              aria-haspopup="menu"
+              aria-expanded={Boolean(actionsAnchorEl)}
             >
               Actions
             </Button>
             <ExtensionActionMenu
               anchorEl={actionsAnchorEl}
               contributions={extensionActions}
-              entity={entity as Entity}
+              entity={entity}
               onClose={() => setActionsAnchorEl(null)}
               onSuccess={result => {
                 if (
@@ -451,7 +463,9 @@ const RepositoryDetailsPageInner = () => {
                   navigate(`${repositoriesPath}/catalog?refresh=true`);
                 }
               }}
-            />
+            >
+              {renderSourceAction?.(() => setActionsAnchorEl(null))}
+            </ExtensionActionMenu>
           </>
         )}
       </Box>
@@ -503,11 +517,6 @@ const RepositoryDetailsPageInner = () => {
               ))}
           </Box>
           <Box className={classes.detailsRightColumn}>
-            <RepositoryAboutCard
-              entity={entity}
-              onViewSource={handleViewSource}
-              onNavigateToCollections={() => setTab(2)}
-            />
             {extensionCards
               .filter(c => c.slot !== 'overview-left')
               .map(c => (
@@ -517,6 +526,11 @@ const RepositoryDetailsPageInner = () => {
                   entity={entity as Entity}
                 />
               ))}
+            <RepositoryAboutCard
+              entity={entity}
+              onViewSource={handleViewSource}
+              onNavigateToCollections={() => setTab(2)}
+            />
           </Box>
         </Box>
       )}

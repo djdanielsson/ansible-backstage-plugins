@@ -1,5 +1,5 @@
 import { useAvailableContributionActions } from './useAvailableContributionActions';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, Menu } from '@material-ui/core';
 import ArrowDropDownIcon from '@material-ui/icons/ArrowDropDown';
 import type { useNativeEntityPage } from './useNativeEntityPage';
@@ -50,14 +50,17 @@ export function NativeEntityActionItems({
   );
 }
 
-/** Standalone menu for surfaces that do not own additional local actions. */
+/** Render contributed actions and optional items supplied by the host page. */
 export function NativeEntityActionMenu({
   contributions,
   onSubjectRemoved,
-}: ActionItemsProps) {
+  children,
+}: ActionItemsProps &
+  Readonly<{ children?: (close: () => void) => ReactNode }>) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const actions = useAvailableContributionActions(contributions.actions);
-  if (!actions.length) return null;
+  if (!actions.length && !children) return null;
+  const close = () => setAnchor(null);
   return (
     <>
       <Button
@@ -65,6 +68,8 @@ export function NativeEntityActionMenu({
         color="primary"
         endIcon={<ArrowDropDownIcon />}
         onClick={event => setAnchor(event.currentTarget)}
+        aria-haspopup="menu"
+        aria-expanded={Boolean(anchor)}
       >
         Actions
       </Button>
@@ -74,12 +79,13 @@ export function NativeEntityActionMenu({
         anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
         transformOrigin={{ horizontal: 'right', vertical: 'top' }}
         open={Boolean(anchor)}
-        onClose={() => setAnchor(null)}
+        onClose={close}
       >
+        {children?.(close)}
         <NativeEntityActionItems
           contributions={contributions}
           onSubjectRemoved={onSubjectRemoved}
-          onClose={() => setAnchor(null)}
+          onClose={close}
         />
       </Menu>
     </>

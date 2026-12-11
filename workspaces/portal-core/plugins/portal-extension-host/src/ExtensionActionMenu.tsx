@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, type ReactNode } from 'react';
 import {
   Menu,
   Dialog,
@@ -19,12 +19,14 @@ export function ExtensionActionMenu({
   anchorEl,
   onClose,
   onSuccess,
+  children,
 }: Readonly<{
   contributions: ActionContribution[];
   entity: Entity;
   anchorEl: HTMLElement | null;
   onClose(): void;
   onSuccess?: (result: unknown) => void;
+  children?: ReactNode;
 }>) {
   const [confirmation, setConfirmation] = useState<{
     contribution: ActionContribution;
@@ -47,6 +49,7 @@ export function ExtensionActionMenu({
   return (
     <>
       <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={onClose}>
+        {children}
         {contributions.map(contribution => (
           <ExtensionActionMenuItem
             key={contribution.id}

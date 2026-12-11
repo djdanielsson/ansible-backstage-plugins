@@ -1,4 +1,4 @@
-import { screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, screen, fireEvent, waitFor } from '@testing-library/react';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 import { ThemeProvider, createTheme } from '@material-ui/core/styles';
 import {
@@ -8,6 +8,11 @@ import {
 } from '@backstage/core-plugin-api';
 import { catalogApiRef } from '@backstage/plugin-catalog-react';
 import { Entity } from '@backstage/catalog-model';
+import {
+  contributionRegistry,
+  EXTENSION_POINTS,
+} from '@ansible/portal-extension-api';
+import { portalContributionsApiRef } from '@ansible/portal-extension-api/alpha';
 import { SCM_INTEGRATION_AUTH_FAILED_CODE } from '@ansible/portal-extension-common';
 import { RepositoryDetailsPage } from './RepositoryDetailsPage';
 
@@ -114,7 +119,7 @@ describe('RepositoryDetailsPage', () => {
     });
   });
 
-  const renderPage = async () => {
+  const renderPage = async (native = false) => {
     return renderInTestApp(
       <TestApiProvider
         apis={[
@@ -122,6 +127,14 @@ describe('RepositoryDetailsPage', () => {
           [discoveryApiRef, mockDiscoveryApi],
           [fetchApiRef, mockFetchApi],
           [identityApiRef, mockIdentityApi],
+          ...(native
+            ? [
+                [
+                  portalContributionsApiRef,
+                  { tabs: [], actions: [], cards: [], catalogActions: [] },
+                ] as const,
+              ]
+            : []),
         ]}
       >
         <ThemeProvider theme={theme}>
@@ -182,6 +195,27 @@ describe('RepositoryDetailsPage', () => {
     expect(screen.getByText('About')).toBeInTheDocument();
   });
 
+  it('renders the quality sidebar card above About', async () => {
+    const unregister = contributionRegistry.registerCard(
+      EXTENSION_POINTS.GIT_REPO_DETAIL_CARDS,
+      {
+        id: 'quality-summary',
+        slot: 'overview-right',
+        component: () => <div>Last Scan Status</div>,
+      },
+    );
+    try {
+      await renderPage();
+      const qualityCard = await screen.findByText('Last Scan Status');
+      const about = screen.getByText('About');
+      expect(qualityCard.compareDocumentPosition(about)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+    } finally {
+      act(unregister);
+    }
+  });
+
   it('switches to CI Activity tab when clicked', async () => {
     await renderPage();
 
@@ -207,16 +241,6 @@ describe('RepositoryDetailsPage', () => {
 
     await waitFor(() => {
       expect(screen.getByTestId('collections-list')).toBeInTheDocument();
-    });
-  });
-
-  it('renders View in source button when source URL exists', async () => {
-    await renderPage();
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: /View in source/i }),
-      ).toBeInTheDocument();
     });
   });
 
@@ -586,30 +610,39 @@ describe('RepositoryDetailsPage', () => {
     mockGlobalFetch.mockRestore();
   });
 
-  it('opens source URL in new tab when View in source is clicked', async () => {
-    const mockOpen = jest
-      .spyOn(globalThis, 'open')
-      .mockImplementation(() => null);
+  it.each([false, true])(
+    'opens View in source from the Actions menu (native contributions: %s)',
+    async native => {
+      const mockOpen = jest
+        .spyOn(globalThis, 'open')
+        .mockImplementation(() => null);
+      try {
+        await renderPage(native);
+        const actions = await screen.findByRole('button', { name: 'Actions' });
+        expect(
+          screen.queryByRole('button', { name: 'View in source' }),
+        ).not.toBeInTheDocument();
+        expect(
+          screen.queryByRole('menuitem', { name: 'View in source' }),
+        ).not.toBeInTheDocument();
 
-    await renderPage();
+        fireEvent.click(actions);
+        fireEvent.click(
+          await screen.findByRole('menuitem', { name: 'View in source' }),
+        );
 
-    await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: /View in source/i }),
-      ).toBeInTheDocument();
-    });
+        expect(mockOpen).toHaveBeenCalledWith(
+          'https://github.com/test-org/test-repo',
+          '_blank',
+        );
+        expect(actions).toHaveAttribute('aria-expanded', 'false');
+      } finally {
+        mockOpen.mockRestore();
+      }
+    },
+  );
 
-    fireEvent.click(screen.getByRole('button', { name: /View in source/i }));
-
-    expect(mockOpen).toHaveBeenCalledWith(
-      'https://github.com/test-org/test-repo',
-      '_blank',
-    );
-
-    mockOpen.mockRestore();
-  });
-
-  it('does not render View in source button when no source URL', async () => {
+  it('does not show an empty Actions menu when the source URL is missing', async () => {
     const entityNoSource: Entity = {
       apiVersion: 'backstage.io/v1alpha1',
       kind: 'Component',
@@ -634,7 +667,7 @@ describe('RepositoryDetailsPage', () => {
     });
 
     expect(
-      screen.queryByRole('button', { name: /View in source/i }),
+      screen.queryByRole('button', { name: 'Actions' }),
     ).not.toBeInTheDocument();
   });
 
