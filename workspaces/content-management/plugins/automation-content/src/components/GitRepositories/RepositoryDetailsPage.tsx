@@ -44,6 +44,7 @@ import { RepositoryReadmeCard } from './RepositoryReadmeCard';
 import { RepositoriesCIActivityTab } from './RepositoriesCIActivityTab';
 import { gitRepositoriesCatalogApiRef } from '../../contracts/gitRepositoriesCatalog';
 import { CollectionsListPage } from '../CollectionsCatalog/CollectionsListPage';
+import { CollectionCatalogTabs } from '../CollectionsCatalog/CollectionCatalogTabs';
 import { useCollectionsStyles } from '../CollectionsCatalog/styles';
 import { getSourceUrl } from '../CollectionsCatalog/utils';
 import { gitRepositoriesRouteRef } from '../../routes';
@@ -535,9 +536,11 @@ const RepositoryDetailsPageInner = () => {
           className={classes.detailsContent}
           style={{ width: '100%', flex: 1 }}
         >
-          <EntityListProvider>
-            <CollectionsListPage filterByRepositoryEntity={entity} />
-          </EntityListProvider>
+          <CollectionCatalogTabs repository={entity}>
+            <EntityListProvider>
+              <CollectionsListPage filterByRepositoryEntity={entity} />
+            </EntityListProvider>
+          </CollectionCatalogTabs>
         </Box>
       )}
 

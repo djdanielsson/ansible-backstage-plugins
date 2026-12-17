@@ -8,6 +8,7 @@ import { PageHeaderSection } from './PageHeaderSection';
 import { CollectionDetailsPage } from './CollectionDetailsPage';
 import { SyncDialog, StartedSyncInfo } from '../common';
 import { CollectionsContent } from './CollectionsListPage';
+import { CollectionCatalogTabs } from './CollectionCatalogTabs';
 import { useSyncStatusPolling } from '../../hooks';
 import {
   NotificationProvider,
@@ -56,14 +57,16 @@ export const CollectionsCatalogPage = () => {
           syncInProgress={isSyncInProgress}
           syncProgress={syncProgress}
         />
-        <CollectionsContent
-          onSyncClick={handleSyncClick}
-          onSourcesStatusChange={handleSourcesStatusChange}
-          syncDisabled={syncDisabled}
-          syncDisabledReason={syncDisabledReason}
-          syncInProgress={isSyncInProgress}
-          syncProgress={syncProgress}
-        />
+        <CollectionCatalogTabs>
+          <CollectionsContent
+            onSyncClick={handleSyncClick}
+            onSourcesStatusChange={handleSourcesStatusChange}
+            syncDisabled={syncDisabled}
+            syncDisabledReason={syncDisabledReason}
+            syncInProgress={isSyncInProgress}
+            syncProgress={syncProgress}
+          />
+        </CollectionCatalogTabs>
         <SyncDialog
           open={syncDialogOpen}
           onClose={() => setSyncDialogOpen(false)}

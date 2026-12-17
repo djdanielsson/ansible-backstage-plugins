@@ -33,6 +33,7 @@ export function useNativeCatalogTabs(context: CatalogContributionContext) {
             if (
               !capability ||
               !entry?.appliesToContentTypes.includes(context.contentType) ||
+              (context.entity && !tab.supportsRepositoryScope) ||
               (tab.enabledByConfig &&
                 config?.getOptionalBoolean(tab.enabledByConfig) !== true)
             )
